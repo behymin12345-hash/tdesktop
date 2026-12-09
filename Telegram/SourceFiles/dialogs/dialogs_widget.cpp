@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "api/api_authorizations.h"
 #include "api/api_chat_filters.h"
+#include "api/api_updates.h"
 #include "apiwrap.h"
 #include "base/qt/qt_key_modifiers.h"
 #include "base/call_delayed.h"
@@ -250,6 +251,9 @@ Widget::Widget(
 , _lockUnlock(
 	_searchControls,
 	object_ptr<Ui::IconButton>(this, st::dialogsLock))
+, _ghostMode(
+	_searchControls,
+	object_ptr<Ui::IconButton>(this, st::dialogsGhost))
 , _addStory(
 	_searchControls,
 	object_ptr<Ui::IconButton>(this, st::dialogsAddStory))
@@ -313,6 +317,7 @@ Widget::Widget(
 	_scrollToTop->raise();
 	_lockUnlock->toggle(false, anim::type::instant);
 	_addStory->toggle(false, anim::type::instant);
+	_ghostMode->toggle(false, anim::type::instant);
 
 	_inner->updated(
 	) | rpl::on_next([=] {
@@ -554,6 +559,15 @@ Widget::Widget(
 		lockUnlock,
 		&st::popupMenuWithIcons,
 		std::move(fillPasscodeMenu));
+
+	const auto ghostMode = _ghostMode->entity();
+	ghostMode->setAccessibleName(tr::lng_ghost_mode(tr::now));
+	ghostMode->setClickedCallback([=] {
+		auto &updates = session().updates();
+		updates.setGhostMode(!updates.ghostMode());
+		updateGhostModeButton();
+	});
+	updateGhostModeButton();
 
 	setupMainMenuToggle();
 	setupShortcuts();
@@ -1961,12 +1975,28 @@ void Widget::updateTopBarActionsPosition() {
 	const auto lockLeft = lockRight - _lockUnlock->width();
 	_lockUnlock->move(lockLeft, st::dialogsFilterPadding.y());
 
-	const auto storyRight = session().domain().local().hasLocalPasscode()
+	const auto ghostRight = session().domain().local().hasLocalPasscode()
 		? lockLeft
 		: searchRight;
+	_ghostMode->move(
+		ghostRight - _ghostMode->width(),
+		st::dialogsFilterPadding.y());
+
+	const auto storyRight = ghostRight - _ghostMode->width();
 	_addStory->move(
 		storyRight - st::dialogsAddStoryRight - _addStory->width(),
 		_search->y() + (_search->height() - _addStory->height()) / 2);
+}
+
+void Widget::updateGhostModeButton() {
+	const auto button = _ghostMode->entity();
+	if (session().updates().ghostMode()) {
+		button->setIconOverride(
+			&st::dialogsGhostIcon,
+			&st::dialogsGhostIconOver);
+	} else {
+		button->setIconOverride(nullptr);
+	}
 }
 
 void Widget::updateHasFocus(not_null<QWidget*> focused) {
@@ -4626,6 +4656,9 @@ void Widget::updateTopBarActionsVisibility(anim::type animated) {
 			&& !hiddenAnimated
 			&& !lockWaitsForSuggestions,
 		lockHiddenInstant ? anim::type::instant : animated);
+	_ghostMode->toggle(
+		!hiddenInstant && !hiddenAnimated,
+		hiddenInstant ? anim::type::instant : animated);
 	_addStory->toggle(
 		!storyHiddenInstant && !hiddenAnimated,
 		storyHiddenInstant ? anim::type::instant : animated);

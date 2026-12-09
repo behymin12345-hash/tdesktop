@@ -87,6 +87,9 @@ namespace {
 
 constexpr auto kChannelGetDifferenceLimit = 100;
 
+// Per-account local pref key for the ghost mode toggle.
+constexpr auto kGhostModePrefKey = "ghost_mode";
+
 // 1s wait after show channel history before sending getChannelDifference.
 constexpr auto kWaitForChannelGetDifference = crl::time(1000);
 
@@ -1076,6 +1079,15 @@ rpl::producer<bool> Updates::isIdleValue() const {
 	return _isIdle.value();
 }
 
+bool Updates::ghostMode() const {
+	return session().local().readPref<bool>(kGhostModePrefKey, false);
+}
+
+void Updates::setGhostMode(bool enabled) {
+	session().local().writePref<bool>(kGhostModePrefKey, enabled);
+	updateOnline();
+}
+
 void Updates::updateOnline(crl::time lastNonIdleTime, bool gotOtherOffline) {
 	if (!lastNonIdleTime) {
 		lastNonIdleTime = Core::App().lastNonIdleTime();
@@ -1086,6 +1098,9 @@ void Updates::updateOnline(crl::time lastNonIdleTime, bool gotOtherOffline) {
 
 	const auto &config = _session->serverConfig();
 	bool isOnline = Core::App().hasActiveWindow(&session());
+	if (ghostMode()) {
+		isOnline = false;
+	}
 	int updateIn = config.onlineUpdatePeriod;
 	Assert(updateIn >= 0);
 	if (isOnline) {
@@ -1106,7 +1121,11 @@ void Updates::updateOnline(crl::time lastNonIdleTime, bool gotOtherOffline) {
 	auto ms = crl::now();
 	if (isOnline != _lastWasOnline
 		|| (isOnline && _lastSetOnline + config.onlineUpdatePeriod <= ms)
-		|| (isOnline && gotOtherOffline)) {
+		|| (isOnline && gotOtherOffline)
+		|| !_lastSetOnline
+		|| (!isOnline
+			&& ghostMode()
+			&& _lastSetOnline + config.onlineUpdatePeriod <= ms)) {
 		api().request(base::take(_onlineRequest)).cancel();
 
 		_lastWasOnline = isOnline;
