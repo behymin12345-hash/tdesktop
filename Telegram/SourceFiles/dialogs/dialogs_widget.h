@@ -317,6 +317,7 @@ private:
 	void startScrollUpButtonAnimation(bool shown);
 	void updateScrollUpPosition();
 	void updateTopBarActionsPosition();
+	void updateGhostModeButton();
 	void updateSuggestions(anim::type animated);
 	void processSearchFocusChange();
 	void closeSuggestions();
@@ -359,6 +360,7 @@ private:
 	object_ptr<Ui::CrossButton> _cancelSearch;
 	object_ptr<Ui::FadeWrapScaled<Ui::IconButton>> _lockUnlock;
 	object_ptr<Ui::FadeWrapScaled<Ui::IconButton>> _addStory;
+	object_ptr<Ui::FadeWrapScaled<Ui::IconButton>> _ghostMode;
 
 	std::unique_ptr<Ui::MoreChatsBar> _moreChatsBar;
 
